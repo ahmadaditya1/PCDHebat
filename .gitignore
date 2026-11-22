@@ -1,0 +1,27 @@
+# 1. Cache & file kompilasi Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# 2. Virtual Environment (tiap anggota tim punya env sendiri)
+.venv/
+venv/
+env/
+ENV/
+
+# 3. Pengaturan Editor / IDE lokal
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 4. File sampah bawaan OS (Windows & macOS)
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 5. File sementara & log
+*.log
+*.tmp
+~$*
