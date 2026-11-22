@@ -15,7 +15,6 @@ Dataset/reference-890/
 # Folder dataset lain yang muncul belakangan (aman untuk 890, 60, dll.)
 Dataset/*/raw-*/
 Dataset/*/reference-*/
-Dataset/*/manual-*/
 
 # ============================================================
 # Python
