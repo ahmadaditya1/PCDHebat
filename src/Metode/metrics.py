@@ -160,7 +160,13 @@ def to_y_bt601_255(rgb01: np.ndarray) -> np.ndarray:
 def rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     """sRGB [0,1] -> CIELab (D65), L 0-100, a/b seperti skimage."""
     lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    xyz = lin @ _XYZ_M.T
+    # Hindari ``(H,W,3) @ (3,3)``: pada NumPy 2.3/Python 3.13 build lokal,
+    # operasi matmul ini sesekali mengalami segfault pada citra beresolusi
+    # tertentu. Bentuk eksplisit ekuivalen, lebih mudah diaudit, dan stabil.
+    xyz = np.empty_like(lin)
+    xyz[..., 0] = lin[..., 0] * _XYZ_M[0, 0] + lin[..., 1] * _XYZ_M[0, 1] + lin[..., 2] * _XYZ_M[0, 2]
+    xyz[..., 1] = lin[..., 0] * _XYZ_M[1, 0] + lin[..., 1] * _XYZ_M[1, 1] + lin[..., 2] * _XYZ_M[1, 2]
+    xyz[..., 2] = lin[..., 0] * _XYZ_M[2, 0] + lin[..., 1] * _XYZ_M[2, 1] + lin[..., 2] * _XYZ_M[2, 2]
     xyz = xyz / _WHITE_D65
 
     f = np.where(xyz > _EPS_LAB, np.cbrt(xyz), (_KAPPA * xyz + 16.0) / 116.0)
