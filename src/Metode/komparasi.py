@@ -41,10 +41,11 @@ LABELS = {
     "agw_retinex": "AGW-Retinex",
     "arw_uie": "ARW-UIE",
     "agw_dwt": "AGW-DWT",
+    "retinex_dwt": "Retinex-DWT",
 }
 # urutan tampil: baseline dulu, hibrida di akhir
 ORDER = ["sgw", "agw", "agw_l050", "clahe", "msrcr", "dwt",
-         "agw_retinex", "agw_dwt", "arw_uie"]
+         "agw_retinex", "agw_dwt", "arw_uie", "retinex_dwt"]
 
 
 def read_rows(path: Path) -> dict[str, dict]:
