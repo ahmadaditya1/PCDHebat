@@ -190,11 +190,9 @@ def _self_test() -> None:
     base = rng.uniform(0.05, 0.9, size=(96, 128))
     img = np.clip(np.stack([base * 0.5, base * 0.95, base * 1.15], axis=-1), 0, 1)
 
-    import SGW  # pembanding GW milik repo
-
     # 1) lam=1, gamma=0  -> harus identik dengan SGW
     a, _ = enhance(img, lam=1.0, gamma=0.0)
-    b, _ = SGW.enhance(img)
+    b = _reference_gw(img)
     d1 = float(np.abs(a - b).max())
 
     # 2) lam=1, gamma=1 -> harus sama dengan GW pada kanal terkompensasi

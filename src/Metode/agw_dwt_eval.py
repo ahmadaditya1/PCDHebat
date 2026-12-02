@@ -1,6 +1,6 @@
 """Evaluasi hibrida AGW + 2D DWT pada dataset UIEB yang sudah dilabeli.
 
-Alur sama dengan runner metode lain (SGW/AGW/CLAHE/MSRCR/DWT/AGW-Retinex):
+Alur evaluasi AGW-DWT:
   1. Bangun peta pasangan manual -> reference berbasis md5 ke folder raw-890.
   2. Untuk tiap citra: AGW -> DWT -> simpan hasil -> hitung 9 metrik.
   3. Tulis CSV per citra, lalu (opsional) ringkasan + grafik.

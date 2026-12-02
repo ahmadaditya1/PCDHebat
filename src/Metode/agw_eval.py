@@ -5,7 +5,7 @@ Menjalankan dua varian sekaligus dalam satu lintasan citra (rata-rata lokal
     lambda = 0,75  ->  Dataset/hasil/agw/        metrik_agw.csv
     lambda = 0,50  ->  Dataset/hasil/agw_l050/   metrik_agw_l050.csv
 
-Alur sama dengan runner metode lain (SGW/CLAHE/MSRCR/DWT):
+Alur evaluasi AGW:
   1. Bangun peta pasangan manual -> reference berbasis md5 ke folder raw-890.
   2. Untuk tiap citra: AGW -> simpan hasil -> hitung 9 metrik (metrics.py).
   3. Tulis CSV per citra, lalu (opsional) ringkasan + grafik.
