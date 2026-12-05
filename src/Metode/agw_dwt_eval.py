@@ -1,25 +1,4 @@
-"""Evaluasi hibrida AGW + 2D DWT pada dataset UIEB yang sudah dilabeli.
-
-Alur evaluasi AGW-DWT:
-  1. Bangun peta pasangan manual -> reference berbasis md5 ke folder raw-890.
-  2. Untuk tiap citra: AGW -> DWT -> simpan hasil -> hitung 9 metrik.
-  3. Tulis CSV per citra, lalu (opsional) ringkasan + grafik.
-
-Jalankan dari root repo:
-    python src/Metode/agw_dwt_eval.py --limit 25
-    python src/Metode/agw_dwt_eval.py                 # jalan penuh, antisantri
-    python src/Metode/agw_dwt_eval.py --summary       # ringkasan + grafik
-    python src/Metode/agw_dwt_eval.py --ablation      # ablasi 60 citra
-    python src/Metode/agw_dwt_eval.py --shards 8 --shard 0 --suffix _s0
-    python src/Metode/agw_dwt_eval.py --merge _s0 _s1 _s2 _s3 _s4 _s5 _s6 _s7
-
-Output di Dataset/hasil/:
-    agw_dwt/<nama file manual>.png   citra hasil
-    metrik_agw_dwt.csv               metrik per citra
-    ringkasan_metrik_agw_dwt.csv     agregat per kelas + keseluruhan
-    grafik_metrik_agw_dwt.png        grid 3x3
-    ablation_agw_dwt.csv             hasil ablasi varian (60 citra)
-"""
+"""Evaluasi hibrida AGW + 2D DWT pada dataset UIEB yang sudah dilabeli."""
 from __future__ import annotations
 
 import argparse
@@ -35,9 +14,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import metrics as M                       # noqa: E402
+import metrics as M
 from AGW_DWT import (DEFAULT_CLIP, DEFAULT_GAIN, DEFAULT_L, DEFAULT_LAMBDA,
-                     enhance, load, save)  # noqa: E402
+                     enhance, load, save)
 
 ROOT = Path(__file__).resolve().parents[2]
 MANUAL = ROOT / "Dataset" / "manual-890"

@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import metrics as M  # noqa: E402
-from DWT import enhance, load, save  # noqa: E402
-from msrcr_eval import build_pairs  # noqa: E402 -- pairing MD5 yang tervalidasi
+import metrics as M
+from DWT import enhance, load, save
+from msrcr_eval import build_pairs
 
 ROOT = Path(__file__).resolve().parents[2]
 MANUAL = ROOT / "Dataset" / "manual-890"
@@ -142,8 +142,6 @@ def main() -> None:
     args = ap.parse_args(); csv_path = Path(args.csv)
     if args.summary: summary(csv_path); return
     params = dict(wavelet=args.wavelet, gain=args.gain, level=args.level, clip_pct=args.clip_pct)
-    # Peta pairing bersama sudah tersedia di Dataset/hasil/. Jangan tulis ulang
-    # supaya menjalankan metode baru tidak mengubah artefak metode terdahulu.
     print("parameter:", params); pairs = build_pairs()
     run(pairs, csv_path, args.limit, args.offset, params)
 

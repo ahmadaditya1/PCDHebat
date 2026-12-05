@@ -1,11 +1,4 @@
-"""Discrete Wavelet Transform (Haar) untuk peningkatan citra bawah air.
-
-Implementasi ini sengaja hanya memakai NumPy untuk operasi piksel dan PIL untuk
-I/O.  Haar dipakai sebagai default karena basisnya ortogonal, cepat, dan memberi
-perfect reconstruction hingga galat floating-point.  Nama ``db2`` diterima
-sebagai alias yang ditolak secara eksplisit: db2 belum diimplementasikan agar
-tidak memberi kesan keliru bahwa transformasi non-Haar sudah tervalidasi.
-"""
+"""Discrete Wavelet Transform (Haar) untuk peningkatan citra bawah air."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,11 +25,7 @@ def _check_wavelet(wavelet: str) -> None:
 
 
 def dwt2(channel: np.ndarray, wavelet: str = "haar") -> tuple[np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """DWT Haar 2D satu level untuk kanal berdimensi genap.
-
-    Urutan detail adalah (LH, HL, HH): perubahan arah-y, arah-x, dan diagonal.
-    ``enhance`` menangani dimensi ganjil sebelum memanggil fungsi ini.
-    """
+    """DWT Haar 2D satu level untuk kanal berdimensi genap."""
     _check_wavelet(wavelet)
     x = np.asarray(channel, dtype=np.float64)
     if x.ndim != 2 or x.shape[0] % 2 or x.shape[1] % 2:
@@ -69,7 +58,6 @@ def _stretch_ll(ll: np.ndarray, clip_pct: float) -> np.ndarray:
     lo, hi = np.percentile(ll, (clip_pct, 100.0 - clip_pct))
     if hi - lo < EPS:
         return ll.copy()
-    # LL Haar berada pada skala dua kali intensitas asli; kembalikan ke skala itu.
     return np.clip((ll - lo) / (hi - lo), 0.0, 1.0) * 2.0
 
 
@@ -79,11 +67,7 @@ def _soft_threshold(detail: np.ndarray, threshold: float) -> np.ndarray:
 
 def enhance(img: np.ndarray, wavelet: str = "haar", level: int = 1,
             gain: float = 1.4, clip_pct: float = 1.0) -> tuple[np.ndarray, dict]:
-    """Naikkan kontras LL dan denoise/boost sub-band detail DWT.
-
-    Saat ini level=1 adalah desain yang tervalidasi; parameter dipertahankan di
-    API/CLI supaya perluasan multi-level dapat dilakukan tanpa mematahkan runner.
-    """
+    """Naikkan kontras LL dan denoise/boost sub-band detail DWT."""
     _check_wavelet(wavelet)
     if level != 1:
         raise ValueError("saat ini hanya level=1 yang telah divalidasi")

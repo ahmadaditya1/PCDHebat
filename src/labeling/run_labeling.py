@@ -1,13 +1,4 @@
-"""Ekstraksi fitur + K-Means + lembar verifikasi visual.
-
-Jalankan dari root repo:
-    python src/labeling/run_labeling.py
-
-Output di Dataset/labeling/:
-    labels.csv                 fitur, label cluster, kolom manual_label
-    centroids.csv              centroid akhir (ruang persentil + median fitur asli)
-    verification/<kelas>.jpg   semua anggota cluster, urut dari terdekat ke centroid
-"""
+"""Ekstraksi fitur + K-Means + lembar verifikasi visual."""
 import csv
 import sys
 from pathlib import Path
@@ -16,8 +7,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cluster import AXES, CLASSES, run  # noqa: E402
-from features import FEATURES, extract  # noqa: E402
+from cluster import AXES, CLASSES, run
+from features import FEATURES, extract
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "Dataset" / "raw-890"

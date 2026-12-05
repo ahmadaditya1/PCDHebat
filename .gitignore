@@ -21,7 +21,10 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# 5. File sementara & log
+# 5. File sementara, log, dokumen lokal, & media lokal
 *.log
 *.tmp
 ~$*
+*.mp4
+docs/
+

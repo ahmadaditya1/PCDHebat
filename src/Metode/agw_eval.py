@@ -1,20 +1,4 @@
-"""Evaluasi Adaptive Gray World (AGW) pada dataset UIEB yang sudah dilabeli.
-
-Menjalankan dua varian sekaligus dalam satu lintasan citra (rata-rata lokal
-21x21 dihitung sekali, dipakai kedua nilai lambda):
-    lambda = 0,75  ->  Dataset/hasil/agw/        metrik_agw.csv
-    lambda = 0,50  ->  Dataset/hasil/agw_l050/   metrik_agw_l050.csv
-
-Alur evaluasi AGW:
-  1. Bangun peta pasangan manual -> reference berbasis md5 ke folder raw-890.
-  2. Untuk tiap citra: AGW -> simpan hasil -> hitung 9 metrik (metrics.py).
-  3. Tulis CSV per citra, lalu (opsional) ringkasan + grafik.
-
-Jalankan dari root repo:
-    python src/Metode/agw_eval.py --limit 25
-    python src/Metode/agw_eval.py                  # jalan penuh, antisantri
-    python src/Metode/agw_eval.py --summary        # ringkasan + grafik
-"""
+"""Evaluasi Adaptive Gray World (AGW) pada dataset UIEB yang sudah dilabeli."""
 from __future__ import annotations
 
 import argparse
@@ -30,8 +14,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import metrics as M                              # noqa: E402
-import AGW                                       # noqa: E402
+import metrics as M
+import AGW
 
 ROOT = Path(__file__).resolve().parents[2]
 MANUAL = ROOT / "Dataset" / "manual-890"
@@ -47,7 +31,6 @@ HEADER = ["id", "filename", "filename_ref", "label", "width", "height",
           "mean_r_c", "mean_g_c", "mean_b_c", "adaptive_m", "gain_max", "clip_pct",
           "mse", "psnr", "ssim", "ssim_rgb", "pcqi", "uiqm", "uciqe", "ag", "ie", "niqe"]
 
-# (lambda, tag folder/berkas, nama metode untuk ringkasan)
 VARIANTS = [
     (0.75, "", "agw"),
     (0.50, "_l050", "agw_l050"),

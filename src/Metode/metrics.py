@@ -1,55 +1,15 @@
-"""Sembilan metrik evaluasi citra bawah air, implementasi manual dengan numpy.
-
-Tidak memakai library image processing (tanpa cv2 / skimage / scipy).
-Yang dipakai hanya numpy untuk operasi matriks; math dipakai untuk gamma/atenuasi.
-
-Metrik:
-  Full-reference (dibandingkan dengan citra reference bersih)
-    - MSE    mean squared error
-    - PSNR   peak signal-to-noise ratio
-    - SSIM   structural similarity (Wang et al. 2004)
-    - PCQI   patch-based contrast quality index (Wang et al. 2015)
-  No-reference (dinilai pada citra hasil enhancement saja)
-    - UIQM   Panetta et al. 2016
-    - UCIQE  Yang & Sowmya 2015
-    - AG     average gradient
-    - IE     image entropy
-    - NIQE   Mittal et al. 2013 (parameter resmi dari niqe_modelparameters.mat)
-
-Skala kerja:
-  - Citra masuk sebagai float [0, 1] shape (H, W, 3), hasil konversi dari uint8.
-  - Metrik yang secara konvensi bekerja pada 0-255 (MSE, PSNR, SSIM, PCQI, UIQM)
-    dikalikan 255 di dalam fungsinya, jadi pemanggil tidak perlu mengurus skala.
-  - AG memakai skala [0, 1] agar konsisten dengan tahap labeling
-    (`src/labeling/features.py`, Xue 2024 Eq. 36).
-
-Catatan implementasi penting (dibahas di paper):
-  - UISM memakai bobot kanal 0.299 / 0.587 / 0.114 sesuai paper Panetta 2016.
-    Banyak implementasi publik menulis 0.144 untuk kanal biru (salah ketik yang
-    menyebar); di sini dipakai nilai paper.
-  - NIQE memakai kanal Y BT.601 rentang 16-235 seperti implementasi rujukan
-    (BasicSR / IQA-PyTorch), bukan grayscale sederhana.
-  - PCQI mengikuti kode MATLAB penulis (window Gaussian 11x11 sigma 1.5, C = 3,
-    L = 256), bukan patch 8x8 non-overlap.
-
-Pemakaian:
-    from metrics import evaluate_pair
-    skor = evaluate_pair(ref_img, out_img)     # keduanya float [0,1] (H,W,3)
-"""
+"""Sembilan metrik evaluasi citra bawah air, implementasi manual dengan numpy."""
 from __future__ import annotations
 
 import math
 
 import numpy as np
 
-# --------------------------------------------------------------------------
-# Konstanta
-# --------------------------------------------------------------------------
 EPS = 1e-12
 L_255 = 255.0
 
-UIQM_C1, UIQM_C2, UIQM_C3 = 0.0282, 0.2953, 3.5753   # Panetta 2016
-UCIQE_C1, UCIQE_C2, UCIQE_C3 = 0.4680, 0.2745, 0.2576  # Yang & Sowmya 2015
+UIQM_C1, UIQM_C2, UIQM_C3 = 0.0282, 0.2953, 3.5753
+UCIQE_C1, UCIQE_C2, UCIQE_C3 = 0.4680, 0.2745, 0.2576
 PCQI_C, PCQI_L = 3.0, 256.0
 
 NIQE_BLOCK = 96
@@ -68,9 +28,6 @@ _FEATURES_FR = ("mse", "psnr", "ssim", "pcqi")
 _FEATURES_NR = ("uiqm", "uciqe", "ag", "ie", "niqe")
 
 
-# --------------------------------------------------------------------------
-# Operasi dasar (pengganti scipy.ndimage / skimage)
-# --------------------------------------------------------------------------
 def gaussian_kernel(size: int, sigma: float) -> np.ndarray:
     """Kernel Gaussian 1D ternormalisasi, panjang `size` (ganjil)."""
     r = size // 2
@@ -143,9 +100,6 @@ def _conv2d_kernel(a: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     return out
 
 
-# --------------------------------------------------------------------------
-# Konversi ruang warna manual
-# --------------------------------------------------------------------------
 def to_gray(rgb: np.ndarray) -> np.ndarray:
     """Luminance BT.601 pada rentang yang sama dengan input (0..1)."""
     return rgb @ np.array([0.299, 0.587, 0.114])
@@ -160,9 +114,6 @@ def to_y_bt601_255(rgb01: np.ndarray) -> np.ndarray:
 def rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     """sRGB [0,1] -> CIELab (D65), L 0-100, a/b seperti skimage."""
     lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    # Hindari ``(H,W,3) @ (3,3)``: pada NumPy 2.3/Python 3.13 build lokal,
-    # operasi matmul ini sesekali mengalami segfault pada citra beresolusi
-    # tertentu. Bentuk eksplisit ekuivalen, lebih mudah diaudit, dan stabil.
     xyz = np.empty_like(lin)
     xyz[..., 0] = lin[..., 0] * _XYZ_M[0, 0] + lin[..., 1] * _XYZ_M[0, 1] + lin[..., 2] * _XYZ_M[0, 2]
     xyz[..., 1] = lin[..., 0] * _XYZ_M[1, 0] + lin[..., 1] * _XYZ_M[1, 1] + lin[..., 2] * _XYZ_M[1, 2]
@@ -176,9 +127,6 @@ def rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     return np.stack([L, a, b], axis=-1)
 
 
-# --------------------------------------------------------------------------
-# Full-reference
-# --------------------------------------------------------------------------
 def mse(ref: np.ndarray, dist: np.ndarray) -> float:
     """MSE pada skala 0-255."""
     a = np.asarray(ref, dtype=np.float64) * L_255
@@ -216,12 +164,7 @@ def ssim(ref: np.ndarray, dist: np.ndarray) -> float:
 
 
 def ssim_rgb(ref: np.ndarray, dist: np.ndarray) -> float:
-    """SSIM rata-rata per kanal R, G, B (konvensi skimage `channel_axis`).
-
-    Dilaporkan berdampingan dengan SSIM luminance karena banyak paper dan skrip
-    evaluasi memakai rata-rata per kanal; selisih keduanya besar pada citra yang
-    warna kanalnya berubah banyak (mis. setelah koreksi cast).
-    """
+    """SSIM rata-rata per kanal R, G, B (konvensi skimage `channel_axis`)."""
     a = np.asarray(ref, dtype=np.float64) * L_255
     b = np.asarray(dist, dtype=np.float64) * L_255
     return float(np.mean([_ssim_gray(a[..., c], b[..., c]) for c in range(3)]))
@@ -239,11 +182,7 @@ def _conv2d_valid(a: np.ndarray, win: np.ndarray) -> np.ndarray:
 
 
 def _gauss_valid(a: np.ndarray, size: int = 11, sigma: float = 1.5) -> np.ndarray:
-    """Filter Gaussian 'valid' secara separable (identik dengan kernel 2D ternormalisasi).
-
-    Gaussian 2D = hasil kali luar dua Gaussian 1D, jadi cukup dua konvolusi 1D
-    dengan kernel ternormalisasi. Jauh lebih cepat daripada loop 121 tap.
-    """
+    """Filter Gaussian 'valid' secara separable (identik dengan kernel 2D ternormalisasi)."""
     k = gaussian_kernel(size, sigma)
     out = _conv1d(np.asarray(a, dtype=np.float64), k, axis=0, mode="valid")
     out = _conv1d(out, k, axis=1, mode="valid")
@@ -267,9 +206,6 @@ def pcqi(ref: np.ndarray, dist: np.ndarray) -> float:
     return float(np.mean(q_c * q_s * q_i))
 
 
-# --------------------------------------------------------------------------
-# No-reference
-# --------------------------------------------------------------------------
 def average_gradient(gray01: np.ndarray) -> float:
     """AG skala [0,1], rumus sama dengan src/labeling/features.py (Xue 2024 Eq. 36)."""
     f = np.asarray(gray01, dtype=np.float64)
@@ -357,7 +293,7 @@ def uciqe(rgb: np.ndarray) -> float:
     """UCIQE = c1*sigma_c + c2*con_l + c3*mu_s (Yang & Sowmya 2015)."""
     lab = rgb_to_lab(np.asarray(rgb, dtype=np.float64))
     lum = lab[..., 0] / 100.0
-    chroma = np.sqrt(lab[..., 1] ** 2 + lab[..., 2] ** 2) / 100.0  # skala 0..~1.8
+    chroma = np.sqrt(lab[..., 1] ** 2 + lab[..., 2] ** 2) / 100.0
 
     sigma_c = float(chroma.std())
     flat = np.sort(lum.ravel())
@@ -369,16 +305,12 @@ def uciqe(rgb: np.ndarray) -> float:
     return float(UCIQE_C1 * sigma_c + UCIQE_C2 * con_l + UCIQE_C3 * mu_s)
 
 
-# --------------------------------------------------------------------------
-# NIQE
-# --------------------------------------------------------------------------
 def _gammaln_vec(x: np.ndarray) -> np.ndarray:
     return np.vectorize(math.lgamma, otypes=[float])(x)
 
 
 _GAM = np.arange(0.2, 10.0001, 0.001)
 _GAM_REC = 1.0 / _GAM
-# r_gam = Gamma(2/a)^2 / (Gamma(1/a) * Gamma(3/a)), persis seperti rujukan
 _R_GAM = np.exp(2 * _gammaln_vec(2 * _GAM_REC) - _gammaln_vec(_GAM_REC) - _gammaln_vec(3 * _GAM_REC))
 
 
@@ -411,11 +343,7 @@ def _mscn_features(block: np.ndarray) -> np.ndarray:
 
 
 def _normalize_mscn(y255: np.ndarray) -> np.ndarray:
-    """MSCN: (Y - mu) / (sigma + 1), mu & sigma lokal dari Gaussian 7x7 sigma 7/6.
-
-    Pembagi memakai simpangan baku lokal (bukan rata-rata lokal). Ini yang membuat
-    koefisien MSCN berskala satuan, sesuai statistik pristine NIQE (beta ~ 0,9).
-    """
+    """MSCN: (Y - mu) / (sigma + 1), mu & sigma lokal dari Gaussian 7x7 sigma 7/6."""
     mu = gaussian_blur(y255, NIQE_SIGMA, size=7, mode="same")
     var = np.maximum(gaussian_blur(y255 * y255, NIQE_SIGMA, size=7, mode="same") - mu * mu, 0.0)
     return (y255 - mu) / (np.sqrt(var) + 1.0)
@@ -442,14 +370,7 @@ def load_niqe_params(path=None) -> tuple[np.ndarray, np.ndarray]:
 
 
 def niqe(rgb: np.ndarray, params: tuple[np.ndarray, np.ndarray] | None = None) -> float:
-    """NIQE: jarak Mahalanobis fitur MSCN/AGGD ke model pristine.
-
-    Citra dipotong lebih dulu ke kelipatan 96 sehingga kedua skala menghasilkan
-    jumlah blok yang sama (48 piksel pada citra setengah ukuran). Tanpa ini,
-    penggabungan fitur antar-skala bisa gagal pada resolusi tertentu.
-
-    Catatan: nilai lebih kecil = kualitas lebih baik (kebalikan metrik lain).
-    """
+    """NIQE: jarak Mahalanobis fitur MSCN/AGGD ke model pristine."""
     mu_p, cov_p = params if params is not None else load_niqe_params()
     y = to_y_bt601_255(np.asarray(rgb, dtype=np.float64))
 
@@ -490,9 +411,6 @@ def _downsample2(a: np.ndarray) -> np.ndarray:
     return sm[::2, ::2]
 
 
-# --------------------------------------------------------------------------
-# Gabungan
-# --------------------------------------------------------------------------
 def evaluate_pair(ref: np.ndarray, out: np.ndarray,
                   niqe_model: tuple[np.ndarray, np.ndarray] | None = None) -> dict:
     """Hitung 4 metrik FR (ref vs out) dan 5 metrik NR (pada out)."""
@@ -513,9 +431,6 @@ def evaluate_pair(ref: np.ndarray, out: np.ndarray,
     }
 
 
-# --------------------------------------------------------------------------
-# Uji mandiri
-# --------------------------------------------------------------------------
 def _self_test() -> None:
     rng = np.random.default_rng(0)
     base = rng.uniform(0.05, 0.9, size=(128, 128))

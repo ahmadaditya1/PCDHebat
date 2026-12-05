@@ -1,18 +1,4 @@
-"""Tabel perbandingan antar-metode, generik dan otomatis.
-
-Membandingkan lima metode yang dipilih untuk paper dari CSV hasil evaluasi.
-
-Output:
-    Dataset/hasil/komparasi_metode.csv
-        metode, n, + 9 metrik (+ ssim_rgb bila tersedia)
-    Dataset/hasil/komparasi_menang_per_citra.csv
-        metode, baseline, metric, n, menang_metode, menang_baseline, seri
-        (menang = per citra, dibandingkan dengan baseline AGW)
-
-Jalankan dari root repo:
-    python src/Metode/komparasi.py
-    python src/Metode/komparasi.py --baseline agw
-"""
+"""Tabel perbandingan antar-metode, generik dan otomatis."""
 from __future__ import annotations
 
 import argparse

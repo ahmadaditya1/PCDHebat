@@ -1,26 +1,4 @@
-"""ARW-UIE: Metode Hibrida 3-Domain (AGW + Multi-Scale Retinex + 2D DWT + Pyramidal Fusion).
-
-Implementasi manual dengan numpy saja (tanpa cv2 / skimage / scipy).
-PIL hanya dipakai untuk baca-tulis berkas citra.
-
-Tahapan Algoritma:
-1. Adaptive Gray World (AGW): Kompensasi atenuasi kanal merah & biru berbasis kanal
-   hijau, lalu penyeimbangan warna adaptif gabungan rata-rata global & lokal.
-2. Multi-Scale Retinex (MSR): Perataan iluminasi multi-skala (sigma 15, 80, 250) pada
-   kanal intensitas.
-3. 2D Haar DWT Denoising & Sharpening: Pembersihan derau sub-band frekuensi tinggi
-   (LH, HL, HH) dengan soft-thresholding Donoho serta penajaman sub-band LL.
-4. Multi-Scale Pyramidal Fusion: Peleburan piramida Gaussian-Laplacian antara keluaran
-   warna AGW dan citra kontras-detail hasil Retinex+DWT.
-
-Pemakaian:
-    from ARW_UIE import enhance, enhance_file
-    out, info = enhance(img)                  # img float [0,1], shape (H, W, 3)
-    enhance_file("in.png", "out.png")         # baca -> proses -> simpan
-
-Uji mandiri:
-    python src/Metode/ARW_UIE.py
-"""
+"""ARW-UIE: Metode Hibrida 3-Domain (AGW + Multi-Scale Retinex + 2D DWT + Pyramidal Fusion)."""
 from __future__ import annotations
 
 import numpy as np
@@ -41,10 +19,6 @@ def save(path, img: np.ndarray) -> None:
     arr = np.clip(img * 255.0 + 0.5, 0, 255).astype(np.uint8)
     Image.fromarray(arr, mode="RGB").save(path)
 
-
-# ==============================================================================
-# 1. UTILITY: PERATAAN SPASIAL & BLUR GAUSSIAN (NUMPY MURNI)
-# ==============================================================================
 
 def _box_blur_2d(img_2d: np.ndarray, radius: int = 10) -> np.ndarray:
     """Perataan lokal (sliding box blur) 2D menggunakan Integral Image."""
@@ -72,23 +46,17 @@ def _gaussian_blur_2d(img_2d: np.ndarray, sigma: float) -> np.ndarray:
 
     h, w = img_2d.shape
 
-    # Vertical pass (axis 0)
     padded_v = np.pad(img_2d, ((r, r), (0, 0)), mode="reflect")
     temp = np.zeros_like(img_2d, dtype=np.float64)
     for i, w_val in enumerate(kernel):
         temp += w_val * padded_v[i : i + h, :]
 
-    # Horizontal pass (axis 1)
     padded_h = np.pad(temp, ((0, 0), (r, r)), mode="reflect")
     out = np.zeros_like(img_2d, dtype=np.float64)
     for j, w_val in enumerate(kernel):
         out += w_val * padded_h[:, j : j + w]
     return out
 
-
-# ==============================================================================
-# 2. TAHAP 1: ADAPTIVE GRAY WORLD (AGW) - DOMAIN WARNA
-# ==============================================================================
 
 def step_agw(
     rgb_float: np.ndarray,
@@ -105,17 +73,14 @@ def step_agw(
     g_mean = float(np.mean(g))
     b_mean = float(np.mean(b))
 
-    # 1. Kompensasi atenuasi kanal R & B berbasis kanal G
     r_comp = np.clip(r + alpha_rb * (g_mean - r_mean) * (1.0 - r) * g, 0.0, 1.0)
     b_comp = np.clip(b + alpha_rb * (g_mean - b_mean) * (1.0 - b) * g, 0.0, 1.0)
 
-    # 2. Rata-rata global & lokal (box blur)
     r_glob, g_glob, b_glob = float(np.mean(r_comp)), g_mean, float(np.mean(b_comp))
     r_loc = _box_blur_2d(r_comp, radius)
     g_loc = _box_blur_2d(g, radius)
     b_loc = _box_blur_2d(b_comp, radius)
 
-    # 3. Gabungkan rata-rata terbobot adaptif
     r_theta = alpha * r_glob + (1.0 - alpha) * r_loc
     g_theta = alpha * g_glob + (1.0 - alpha) * g_loc
     b_theta = alpha * b_glob + (1.0 - alpha) * b_loc
@@ -128,10 +93,6 @@ def step_agw(
 
     return np.stack([r_out, g_out, b_out], axis=-1)
 
-
-# ==============================================================================
-# 3. TAHAP 2: MULTI-SCALE RETINEX (MSR) - DOMAIN ILUMINASI
-# ==============================================================================
 
 def step_retinex(
     intensity_2d: np.ndarray,
@@ -154,10 +115,6 @@ def step_retinex(
         msr_norm = np.clip(msr, 0.0, 1.0)
     return msr_norm
 
-
-# ==============================================================================
-# 4. TAHAP 3: 2D DWT DENOISING & SHARPENING - DOMAIN FREKUENSI
-# ==============================================================================
 
 def _dwt2_haar(img_2d: np.ndarray):
     """Dekomposisi 2D Haar Wavelet menjadi 4 sub-band (LL, LH, HL, HH)."""
@@ -220,7 +177,6 @@ def step_dwt_denoise_sharpen(
     """Pembersihan noise sub-band frekuensi tinggi & penajaman sub-band LL."""
     ll, lh, hl, hh, orig_shape = _dwt2_haar(intensity_2d)
 
-    # 1. Soft-Thresholding Denoising (Donoho Robust Estimator)
     median_hh = float(np.median(np.abs(hh)))
     sigma_noise = median_hh / 0.6745
     t_thresh = sigma_noise * np.sqrt(2.0 * np.log(hh.size + 1e-8))
@@ -232,18 +188,12 @@ def step_dwt_denoise_sharpen(
     hl_clean = gain_high * soft_thresh(hl)
     hh_clean = gain_high * soft_thresh(hh)
 
-    # 2. Sharpening Unsharp Masking pada sub-band LL
     ll_blur = _gaussian_blur_2d(ll, sigma=1.0)
     ll_enh = ll + sharpen_s * (ll - ll_blur)
 
-    # 3. IDWT Reconstruction
     i_rec = _idwt2_haar(ll_enh, lh_clean, hl_clean, hh_clean, orig_shape)
     return np.clip(i_rec, 0.0, 1.0)
 
-
-# ==============================================================================
-# 5. TAHAP 4: MULTI-SCALE PYRAMIDAL FUSION
-# ==============================================================================
 
 def _laplacian_filter(img_2d: np.ndarray) -> np.ndarray:
     """Filter Laplace 3x3 untuk mengukur kerapatan kontras tepi."""
@@ -296,13 +246,11 @@ def step_pyramidal_fusion(
     w1_norm = w1 / w_sum
     w2_norm = w2 / w_sum
 
-    # 1. Piramida Gaussian untuk bobot
     gp_w1, gp_w2 = [w1_norm], [w2_norm]
     for _ in range(levels - 1):
         gp_w1.append(_downsample(gp_w1[-1]))
         gp_w2.append(_downsample(gp_w2[-1]))
 
-    # 2. Piramida Laplacian untuk citra
     lp_img1, lp_img2 = [], []
     curr1, curr2 = rgb1.copy(), rgb2.copy()
 
@@ -317,14 +265,12 @@ def step_pyramidal_fusion(
     lp_img1.append(curr1)
     lp_img2.append(curr2)
 
-    # 3. Peleburan piramida
     fused_lp = []
     for l_idx in range(levels):
         w1_l = np.expand_dims(gp_w1[l_idx], axis=-1)
         w2_l = np.expand_dims(gp_w2[l_idx], axis=-1)
         fused_lp.append(w1_l * lp_img1[l_idx] + w2_l * lp_img2[l_idx])
 
-    # 4. Rekonstruksi citra akhir
     curr_fused = fused_lp[-1]
     for l_idx in range(levels - 2, -1, -1):
         up_fused = _upsample(curr_fused, fused_lp[l_idx].shape)
@@ -332,10 +278,6 @@ def step_pyramidal_fusion(
 
     return np.clip(curr_fused, 0.0, 1.0)
 
-
-# ==============================================================================
-# 6. ANTARMUKA UTAMA
-# ==============================================================================
 
 def enhance(
     img: np.ndarray,
@@ -347,42 +289,24 @@ def enhance(
     sharpen_s: float = 0.5,
     levels: int = 3,
 ) -> tuple[np.ndarray, dict]:
-    """Terapkan pipeline hibrida ARW-UIE pada citra float [0, 1].
-
-    Parameter
-    ---------
-    img : np.ndarray
-        Citra float pada rentang [0, 1], shape (H, W, 3).
-
-    Return
-    ------
-    (out, info)
-        out  : citra hasil, float64 [0, 1], shape sama seperti input
-        info : dict statistik perubahan (i_mean_before, i_mean_after, i_std_after)
-    """
+    """Terapkan pipeline hibrida ARW-UIE pada citra float [0, 1]."""
     img = np.asarray(img, dtype=np.float64)
     if img.ndim != 3 or img.shape[2] != 3:
         raise ValueError(f"diharapkan citra (H, W, 3), diterima {img.shape}")
 
     i_before = img.mean(axis=-1)
 
-    # 1. Tahap AGW (Warna Netral) -> Output 1
     i_agw = step_agw(img, alpha=alpha, alpha_rb=alpha_rb, radius=radius)
 
-    # 2. Ekstraksi kanal intensitas untuk Retinex + DWT
     intensity = i_agw.mean(axis=-1)
 
-    # 3. Tahap Multi-Scale Retinex (Pencahayaan)
     i_msr = step_retinex(intensity, sigmas=sigmas)
 
-    # 4. Tahap 2D DWT (Denoising & Sharpening)
     i_dwt = step_dwt_denoise_sharpen(i_msr, gain_high=gain_high, sharpen_s=sharpen_s)
 
-    # Re-skala kanal warna dengan rasio intensitas baru -> Output 2
     ratio = i_dwt / (intensity + EPS)
     i_enh = np.clip(i_agw * np.expand_dims(ratio, axis=-1), 0.0, 1.0)
 
-    # 5. Pyramidal Fusion (Melebur warna AGW & kontras-detail Retinex+DWT)
     out = step_pyramidal_fusion(i_agw, i_enh, levels=levels)
     i_after = out.mean(axis=-1)
 

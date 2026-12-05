@@ -1,27 +1,4 @@
-"""Evaluasi MSRCR pada dataset UIEB yang sudah dilabeli.
-
-Alur:
-  1. Bangun peta pasangan manual -> reference (berbasis md5 ke folder raw-890,
-     karena penamaan manual sudah diberi label sehingga tidak lagi identik).
-  2. Untuk tiap citra: MSRCR -> simpan hasil -> hitung 9 metrik.
-  3. Tulis CSV per citra, lalu (opsional) ringkasan + grafik.
-
-Jalankan dari root repo:
-    # uji kecil (25 citra)
-    python src/Metode/msrcr_eval.py --limit 25
-    # jalan penuh, lanjut kalau terputus (baris yang sudah ada dilewati)
-    python src/Metode/msrcr_eval.py
-    # ringkasan + grafik setelah selesai
-    python src/Metode/msrcr_eval.py --summary
-
-Output di Dataset/hasil/:
-    MSRCR/<nama file manual>.png   citra hasil enhancement
-    metrik_msrcr.csv               metrik per citra
-    pasangan_manual_reference.csv  peta pasangan yang dipakai
-    ringkasan_metrik_msrcr.csv     agregat per kelas + keseluruhan
-    grafik_metrik_msrcr.png        grid 3x3, satu subplot per metrik
-    contoh_hasil_msrcr.png         perbandingan visual per kelas
-"""
+"""Evaluasi MSRCR pada dataset UIEB yang sudah dilabeli."""
 from __future__ import annotations
 
 import argparse
@@ -37,8 +14,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-import metrics as M                       # noqa: E402
-from MSRCR import DEFAULT_SIGMAS, enhance, load, save   # noqa: E402
+import metrics as M
+from MSRCR import DEFAULT_SIGMAS, enhance, load, save
 
 ROOT = Path(__file__).resolve().parents[2]
 MANUAL = ROOT / "Dataset" / "manual-890"
@@ -288,7 +265,6 @@ def plot_examples(rows: list[dict]) -> None:
     labels = [l for l in order if any(r["label"] == l for r in rows)]
     labels += sorted({r["label"] for r in rows} - set(labels))
 
-    # 1 sampel per kelas: citra dengan PSNR paling dekat median kelas
     samples = []
     for lab in labels:
         sel = [r for r in rows if r["label"] == lab]
